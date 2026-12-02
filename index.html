@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>حاسبة الاسفنج</title>
+
+  <!-- PWA & Mobile Install Metadata -->
+  <meta name="theme-color" content="#0F4C5C" />
+  <meta name="description" content="حاسبة أسعار الإسفنج مع مزامنة لحظية للأسعار ووضع المدير" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="حاسبة الاسفنج" />
+
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --primary: #0F4C5C;
+      --primary-dark: #09323D;
+      --primary-soft: #D2ECF2;
+      --secondary: #D97706;
+      --secondary-soft: #FEF3C7;
+      --success: #15803D;
+      --success-soft: #DCFCE7;
+      --bg: #FAF8F4;
+      --surface: #FFFFFF;
+      --surface-alt: #F0ECE3;
+      --text: #172026;
+      --muted: #54656F;
+      --border: #DAD4C8;
+      --danger: #B91C1C;
+      --danger-soft: #FEE2E2;
+      --radius: 18px;
+    }
+
+    * { box-sizing: border-box; font-family: 'Cairo', system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+    }
+    .topbar-inner {
+      max-width: 960px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand img { width: 40px; height: 40px; border-radius: 10px; }
+    .brand h1 { margin: 0; font-size: 1.2rem; font-weight: 800; color: var(--primary); }
+    .sync-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--secondary); }
+    .dot.live { background: var(--success); }
+
+    .topbar-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 16px;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+    }
+    @media (min-width: 840px) {
+      .container.grid-2 { grid-template-columns: 1fr 1.05fr; align-items: start; }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      box-shadow: 0 2px 10px rgba(15, 76, 92, 0.05);
+    }
+    .card-title {
+      margin: 0 0 14px;
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--primary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+    .field label { font-size: 0.85rem; font-weight: 600; color: var(--muted); }
+    .field input, .field select {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1.5px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 1rem;
+      outline: none;
+      transition: border-color .15s;
+    }
+    .field input:focus, .field select:focus { border-color: var(--primary); }
+
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+    button {
+      cursor: pointer;
+      border: none;
+      border-radius: 12px;
+      padding: 11px 16px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 46px;
+      transition: opacity .15s, transform .08s;
+    }
+    button:active { transform: scale(0.98); }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .btn-primary { background: var(--primary); color: #fff; width: 100%; }
+    .btn-secondary { background: var(--secondary-soft); color: #451A03; width: 100%; margin-bottom: 12px; }
+    .btn-success { background: var(--success); color: #fff; flex: 1.3; }
+    .btn-outline { background: transparent; border: 1.5px solid var(--border); color: var(--text); }
+    .btn-tonal { background: var(--primary-soft); color: var(--primary-dark); padding: 8px 12px; font-size: 0.85rem; min-height: 40px; }
+    .btn-danger-text { background: transparent; color: var(--danger); padding: 6px 10px; min-height: 40px; }
+    .btn-install { background: var(--secondary); color: #fff; padding: 8px 12px; font-size: 0.84rem; min-height: 40px; }
+
+    .preview-box {
+      background: var(--surface-alt);
+      border-radius: 12px;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+      font-size: 0.9rem;
+    }
+    .preview-box strong { color: var(--primary); font-size: 1.05rem; }
+
+    .result-banner {
+      background: linear-gradient(135deg, var(--primary-soft), var(--secondary-soft));
+      border-radius: 16px;
+      padding: 16px;
+      margin-top: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .result-price { font-size: 1.45rem; font-weight: 800; color: var(--primary); white-space: nowrap; }
+
+    .order-item {
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+      background: var(--surface);
+    }
+    .badge-num {
+      width: 30px; height: 30px; border-radius: 50%;
+      background: var(--primary-soft); color: var(--primary-dark);
+      display: flex; align-items: center; justify-content: center; font-weight: 800; flex-shrink: 0;
+    }
+    .order-info { flex: 1; min-width: 0; }
+    .order-info .name { font-weight: 700; }
+    .order-info .meta { font-size: 0.82rem; color: var(--muted); }
+    .order-price { font-weight: 800; color: var(--primary); white-space: nowrap; }
+
+    .total-box {
+      border-top: 1px solid var(--border);
+      padding-top: 14px;
+      margin-top: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .total-row { display: flex; justify-content: space-between; align-items: center; }
+    .total-amount { font-size: 1.5rem; font-weight: 800; color: var(--success); }
+
+    .error-msg {
+      background: var(--danger-soft);
+      color: var(--danger);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 0.88rem;
+      margin-bottom: 12px;
+    }
+    .hidden { display: none !important; }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+    .modal {
+      background: var(--surface);
+      border-radius: 22px;
+      width: 100%;
+      max-width: 520px;
+      max-height: 90vh;
+      overflow-y: auto;
+      padding: 20px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.22);
+    }
+    .manager-row {
+      display: grid;
+      grid-template-columns: 1fr 130px auto;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--text);
+      color: #fff;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 0.9rem;
+      z-index: 80;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.2);
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <img src="./icon-192.png" alt="حاسبة الاسفنج" />
+        <div>
+          <h1>حاسبة الاسفنج</h1>
+          <div class="sync-badge">
+            <span id="syncDot" class="dot"></span>
+            <span id="syncText">جاري الاتصال...</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button id="installPwaBtn" class="btn-install hidden" type="button">تثبيت التطبيق</button>
+        <button id="iosInstallHintBtn" class="btn-tonal hidden" type="button">تثبيت على آيفون</button>
+        <button id="managerBtn" class="btn-tonal hidden" type="button">وضع المدير / تعديل الأسعار</button>
+        <button id="signOutBtn" class="btn-outline hidden" type="button" style="min-height:40px;padding:6px 12px;">خروج</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Auth Gate -->
+  <main id="authSection" class="container" style="max-width:480px;margin-top:32px;">
+    <section class="card" style="text-align:center;padding:28px;">
+      <img src="./icon-192.png" alt="حاسبة الاسفنج" style="width:84px;height:84px;border-radius:20px;margin-bottom:12px;" />
+      <h2 style="margin:0 0 8px;">حاسبة الاسفنج</h2>
+      <p style="margin:0 0 18px;color:var(--muted);font-size:0.92rem;">
+        سجّل الدخول بحساب Google للمزامنة اللحظية لأسعار الكثافات مع فريق العمل.
+      </p>
+      <div id="authError" class="error-msg hidden"></div>
+      <button id="googleSignInBtn" class="btn-primary" type="button">تسجيل الدخول عبر Google</button>
+    </section>
+  </main>
+
+  <!-- Main App -->
+  <main id="appSection" class="container grid-2 hidden">
+    <section class="card">
+      <h2 class="card-title">بيانات القطعة والمقاسات</h2>
+
+      <div class="field">
+        <label for="densitySelect">الكثافة / النوع</label>
+        <select id="densitySelect"></select>
+      </div>
+
+      <button id="standardSheetBtn" class="btn-secondary" type="button">
+        مقاس فرخ قياسي (200×120 سم)
+      </button>
+
+      <div class="row-2">
+        <div class="field">
+          <label for="lengthInput">الطول (سم)</label>
+          <input id="lengthInput" type="number" inputmode="decimal" min="0" step="any" placeholder="مثال: 200" />
+        </div>
+        <div class="field">
+          <label for="widthInput">العرض (سم)</label>
+          <input id="widthInput" type="number" inputmode="decimal" min="0" step="any" placeholder="مثال: 120" />
+        </div>
+      </div>
+
+      <div class="row-2">
+        <div class="field">
+          <label for="heightInput">الارتفاع / السُمك (سم)</label>
+          <input id="heightInput" type="number" inputmode="decimal" min="0" step="any" placeholder="مثال: 10" />
+        </div>
+        <div class="field">
+          <label for="qtyInput">الكمية</label>
+          <input id="qtyInput" type="number" inputmode="numeric" min="1" step="1" value="1" />
+        </div>
+      </div>
+
+      <div id="livePreview" class="preview-box hidden">
+        <span id="livePreviewLabel">معاينة السعر التقريبي</span>
+        <strong id="livePreviewPrice">0.00 ج.م</strong>
+      </div>
+
+      <div id="calcError" class="error-msg hidden"></div>
+
+      <button id="calcAddBtn" class="btn-primary" type="button">احسب وأضف للقائمة</button>
+
+      <div id="lastResultBanner" class="result-banner hidden">
+        <div>
+          <div style="font-size:0.8rem;font-weight:700;">سعر القطعة المحسوبة</div>
+          <div id="lastResultMeta" style="font-size:0.85rem;color:var(--muted);"></div>
+        </div>
+        <div id="lastResultPrice" class="result-price">0.00 ج.م</div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-title">
+        <span id="orderHeaderTitle">قائمة الفاتورة المجمعة (0)</span>
+        <button id="clearListBtn" class="btn-danger-text hidden" type="button">تفريغ القائمة</button>
+      </div>
+
+      <div id="emptyOrderBox" style="text-align:center;padding:28px 12px;color:var(--muted);border:1px dashed var(--border);border-radius:14px;">
+        القائمة فارغة حالياً<br />
+        <small>أدخل المقاسات واضغط «احسب وأضف للقائمة» لإضافة أول قطعة.</small>
+      </div>
+
+      <div id="orderItemsContainer"></div>
+
+      <div id="totalBox" class="total-box hidden">
+        <div class="total-row">
+          <div>
+            <div style="font-weight:700;">الإجمالي الكلي للطلبية</div>
+            <small id="orderCountSub" style="color:var(--muted);"></small>
+          </div>
+          <div id="grandTotalEl" class="total-amount">0.00 ج.م</div>
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+          <button id="copyWhatsappBtn" class="btn-success" type="button">نسخ الفاتورة للواتساب</button>
+          <button id="shareWhatsappBtn" class="btn-outline" type="button">مشاركة واتساب</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Password Modal -->
+  <div id="passwordModal" class="modal-backdrop hidden">
+    <div class="modal" style="max-width:400px;">
+      <h3 style="margin:0 0 8px;color:var(--primary);">دخول وضع المدير</h3>
+      <p style="margin:0 0 12px;color:var(--muted);font-size:0.9rem;">أدخل كلمة مرور المدير</p>
+      <div id="passwordError" class="error-msg hidden">كلمة المرور غير صحيحة</div>
+      <div class="field">
+        <label for="managerPassInput">كلمة المرور</label>
+        <input id="managerPassInput" type="password" />
+      </div>
+      <div style="display:flex;gap:10px;justify-content:flex-end;">
+        <button id="cancelPassBtn" class="btn-outline" type="button">إلغاء</button>
+        <button id="confirmPassBtn" class="btn-primary" style="width:auto;" type="button">دخول</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Manager Modal -->
+  <div id="managerModal" class="modal-backdrop hidden">
+    <div class="modal">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <h3 style="margin:0;color:var(--primary);">لوحة المدير — تعديل الأسعار</h3>
+        <button id="closeManagerBtn" class="btn-outline" style="min-height:38px;padding:4px 12px;" type="button">إغلاق</button>
+      </div>
+      <p style="margin:0 0 14px;font-size:0.84rem;color:var(--muted);">
+        أي تعديل يتم نشره هنا يتحدث فوراً على أجهزة كل الموظفين.
+      </p>
+
+      <div id="managerError" class="error-msg hidden"></div>
+
+      <h4 style="margin:0 0 8px;">الأسعار الحالية للمتر المكعب (ج.م)</h4>
+      <div id="managerDensitiesList"></div>
+
+      <hr style="border:none;border-top:1px solid var(--border);margin:14px 0;" />
+      <h4 style="margin:0 0 8px;">إضافة كثافة جديدة</h4>
+      <div class="row-2">
+        <div class="field"><input id="newDensityName" type="text" placeholder="اسم الكثافة" /></div>
+        <div class="field"><input id="newDensityPrice" type="number" inputmode="decimal" placeholder="سعر المتر (ج.م)" /></div>
+      </div>
+      <button id="addDensityBtn" class="btn-outline" style="width:100%;margin-bottom:12px;" type="button">إضافة الكثافة</button>
+
+      <hr style="border:none;border-top:1px solid var(--border);margin:14px 0;" />
+      <h4 style="margin:0 0 8px;">تغيير كلمة مرور المدير</h4>
+      <div class="field">
+        <input id="newManagerPass" type="password" placeholder="اتركه فارغاً لعدم التغيير" />
+      </div>
+
+      <button id="publishPricesBtn" class="btn-primary" type="button">حفظ ونشر الأسعار للتيم</button>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script type="module">
+    // =========================================================================
+    // ضع بيانات Firebase Web Config هنا (من Firebase Console -> Web App)
+    // استبدل YOUR_WEB_API_KEY و YOUR_WEB_APP_ID بقيم تطبيق الويب من مشروعك
+    // =========================================================================
+    const firebaseConfig = {
+      apiKey: "AIzaSyDupm6ZEE2Wk7LHIp3BjZsxK50ZJysswd4",
+      authDomain: "gen-lang-client-0384262911.firebaseapp.com",
+      projectId: "gen-lang-client-0384262911",
+      storageBucket: "gen-lang-client-0384262911.firebasestorage.app",
+      messagingSenderId: "205714864188",
+      appId: "1:205714864188:web:2d92c5f19701b61b0aeb39"
+    };
+    const FIRESTORE_DATABASE_ID = "ai-studio-android-1da022c7-2aa0-468e-bc1d-139c9d3a4d4e";
+
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.4.0/firebase-app.js";
+    import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.4.0/firebase-auth.js";
+    import { getFirestore, doc, onSnapshot, runTransaction, updateDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js";
+
+    // Register Service Worker for PWA installability
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      });
+    }
+
+    // PWA Install Prompt Handling (Chrome/Edge + iOS Safari tip)
+    let deferredInstallPrompt = null;
+    const installPwaBtn = document.getElementById("installPwaBtn");
+    const iosInstallHintBtn = document.getElementById("iosInstallHintBtn");
+
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      installPwaBtn.classList.remove("hidden");
+    });
+
+    installPwaBtn.addEventListener("click", async () => {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      await deferredInstallPrompt.userChoice;
+      deferredInstallPrompt = null;
+      installPwaBtn.classList.add("hidden");
+    });
+
+    const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    const isStandalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+    if (isIos && !isStandalone) {
+      iosInstallHintBtn.classList.remove("hidden");
+      iosInstallHintBtn.addEventListener("click", () => {
+        showToast("في Safari اضغط زر المشاركة ثم «إضافة إلى الشاشة الرئيسية»");
+      });
+    }
+
+    const DEFAULT_DENSITIES = [
+      { id: "d18", name: "كثافة 18", pricePerCubicMeter: 4200 },
+      { id: "d22", name: "كثافة 22", pricePerCubicMeter: 5100 },
+      { id: "d26", name: "كثافة 26", pricePerCubicMeter: 6000 },
+      { id: "d30", name: "كثافة 30", pricePerCubicMeter: 7200 },
+      { id: "d33", name: "كثافة 33", pricePerCubicMeter: 8100 },
+      { id: "d36", name: "كثافة 36", pricePerCubicMeter: 9000 },
+      { id: "soft", name: "سوفت", pricePerCubicMeter: 7500 },
+      { id: "rebond", name: "ريبوند", pricePerCubicMeter: 5800 }
+    ];
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app, FIRESTORE_DATABASE_ID);
+    const foamDocRef = doc(db, "settings", "foamData");
+
+    let currentSettings = null;
+    let orderItems = [];
+    let draftDensities = [];
+    let unsubSnapshot = null;
+
+    const $ = (id) => document.getElementById(id);
+    const fmtEgp = (n) => Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const fmtVol = (n) => Number(n).toFixed(3);
+
+    function showToast(msg) {
+      const el = $("toast");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      setTimeout(() => el.classList.add("hidden"), 2800);
+    }
+
+    onAuthStateChanged(auth, (user) => {
+      if (unsubSnapshot) { unsubSnapshot(); unsubSnapshot = null; }
+      if (!user) {
+        $("authSection").classList.remove("hidden");
+        $("appSection").classList.add("hidden");
+        $("managerBtn").classList.add("hidden");
+        $("signOutBtn").classList.add("hidden");
+        $("syncDot").classList.remove("live");
+        $("syncText").textContent = "بانتظار تسجيل الدخول";
+        return;
+      }
+
+      $("authSection").classList.add("hidden");
+      $("appSection").classList.remove("hidden");
+      $("managerBtn").classList.remove("hidden");
+      $("signOutBtn").classList.remove("hidden");
+
+      unsubSnapshot = onSnapshot(foamDocRef, async (snap) => {
+        if (!snap.exists()) {
+          await runTransaction(db, async (tx) => {
+            const cur = await tx.get(foamDocRef);
+            if (!cur.exists()) {
+              tx.set(foamDocRef, {
+                densities: DEFAULT_DENSITIES,
+                managerPassword: "1234",
+                updatedBy: user.uid,
+                createdAt: serverTimestamp(),
+                updatedAt: serverTimestamp()
+              });
+            }
+          });
+          return;
+        }
+        currentSettings = snap.data();
+        $("syncDot").classList.add("live");
+        $("syncText").textContent = "متصل لحظياً";
+        renderDensityDropdown();
+        updateLivePreview();
+      }, (err) => {
+        $("syncDot").classList.remove("live");
+        $("syncText").textContent = "خطأ في المزامنة";
+        console.error(err);
+      });
+    });
+
+    $("googleSignInBtn").addEventListener("click", async () => {
+      $("authError").classList.add("hidden");
+      try {
+        await signInWithPopup(auth, new GoogleAuthProvider());
+      } catch (e) {
+        $("authError").textContent = e.message || "تعذر تسجيل الدخول";
+        $("authError").classList.remove("hidden");
+      }
+    });
+
+    $("signOutBtn").addEventListener("click", () => signOut(auth));
+
+    function renderDensityDropdown() {
+      if (!currentSettings) return;
+      const select = $("densitySelect");
+      const prev = select.value;
+      select.innerHTML = "";
+      currentSettings.densities.forEach((d) => {
+        const opt = document.createElement("option");
+        opt.value = d.id;
+        // Show density name ONLY (no price per cubic meter)
+        opt.textContent = d.name;
+        select.appendChild(opt);
+      });
+      if (currentSettings.densities.some((d) => d.id === prev)) {
+        select.value = prev;
+      }
+    }
+
+    function getSelectedDensity() {
+      if (!currentSettings) return null;
+      const id = $("densitySelect").value;
+      return currentSettings.densities.find((d) => d.id === id) || currentSettings.densities[0] || null;
+    }
+
+    function updateLivePreview() {
+      const density = getSelectedDensity();
+      const l = parseFloat($("lengthInput").value);
+      const w = parseFloat($("widthInput").value);
+      const h = parseFloat($("heightInput").value);
+      const q = parseInt($("qtyInput").value, 10);
+      if (!density || !(l > 0 && w > 0 && h > 0 && q > 0)) {
+        $("livePreview").classList.add("hidden");
+        return;
+      }
+      const vol = (l / 100) * (w / 100) * (h / 100) * q;
+      const price = vol * density.pricePerCubicMeter;
+      $("livePreviewLabel").textContent = `معاينة السعر التقريبي (${fmtVol(vol)} م³)`;
+      $("livePreviewPrice").textContent = `${fmtEgp(price)} ج.م`;
+      $("livePreview").classList.remove("hidden");
+    }
+
+    ["densitySelect", "lengthInput", "widthInput", "heightInput", "qtyInput"].forEach((id) => {
+      $(id).addEventListener("input", () => { $("calcError").classList.add("hidden"); updateLivePreview(); });
+      $(id).addEventListener("change", () => { $("calcError").classList.add("hidden"); updateLivePreview(); });
+    });
+
+    $("standardSheetBtn").addEventListener("click", () => {
+      $("lengthInput").value = "200";
+      $("widthInput").value = "120";
+      $("calcError").classList.add("hidden");
+      updateLivePreview();
+    });
+
+    $("calcAddBtn").addEventListener("click", () => {
+      const density = getSelectedDensity();
+      const l = parseFloat($("lengthInput").value);
+      const w = parseFloat($("widthInput").value);
+      const h = parseFloat($("heightInput").value);
+      const q = parseInt($("qtyInput").value, 10);
+
+      if (!density || !(l > 0 && w > 0 && h > 0 && q > 0)) {
+        $("calcError").textContent = "يرجى إدخال طول وعرض وارتفاع وكمية صحيحة أكبر من صفر";
+        $("calcError").classList.remove("hidden");
+        return;
+      }
+
+      const vol = (l / 100) * (w / 100) * (h / 100) * q;
+      const price = vol * density.pricePerCubicMeter;
+      orderItems.push({
+        id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()),
+        densityName: density.name,
+        l, w, h, q, vol, price
+      });
+
+      $("lastResultMeta").textContent = `${density.name} (${l}×${w}×${h} سم × ${q}) • ${fmtVol(vol)} م³`;
+      $("lastResultPrice").textContent = `${fmtEgp(price)} ج.م`;
+      $("lastResultBanner").classList.remove("hidden");
+      renderOrderList();
+    });
+
+    function renderOrderList() {
+      $("orderHeaderTitle").textContent = `قائمة الفاتورة المجمعة (${orderItems.length})`;
+      const container = $("orderItemsContainer");
+      container.innerHTML = "";
+
+      if (orderItems.length === 0) {
+        $("emptyOrderBox").classList.remove("hidden");
+        $("totalBox").classList.add("hidden");
+        $("clearListBtn").classList.add("hidden");
+        return;
+      }
+
+      $("emptyOrderBox").classList.add("hidden");
+      $("totalBox").classList.remove("hidden");
+      $("clearListBtn").classList.remove("hidden");
+
+      let total = 0;
+      orderItems.forEach((item, idx) => {
+        total += item.price;
+        const row = document.createElement("div");
+        row.className = "order-item";
+        row.innerHTML = `
+          <div class="badge-num">${idx + 1}</div>
+          <div class="order-info">
+            <div class="name">${item.densityName}</div>
+            <div class="meta">${item.l} × ${item.w} × ${item.h} سم • الكمية: ${item.q} • ${fmtVol(item.vol)} م³</div>
+          </div>
+          <div class="order-price">${fmtEgp(item.price)} ج.م</div>
+          <button class="btn-danger-text" type="button" aria-label="حذف">✕</button>
+        `;
+        row.querySelector("button").addEventListener("click", () => {
+          orderItems = orderItems.filter((x) => x.id !== item.id);
+          renderOrderList();
+        });
+        container.appendChild(row);
+      });
+
+      $("orderCountSub").textContent = `عدد البنود: ${orderItems.length}`;
+      $("grandTotalEl").textContent = `${fmtEgp(total)} ج.م`;
+    }
+
+    $("clearListBtn").addEventListener("click", () => {
+      orderItems = [];
+      $("lastResultBanner").classList.add("hidden");
+      renderOrderList();
+    });
+
+    function buildWhatsAppText() {
+      const total = orderItems.reduce((sum, i) => sum + i.price, 0);
+      const lines = ["*فاتورة تسعير الإسفنج*", "──────────────────"];
+      orderItems.forEach((item, i) => {
+        lines.push(`${i + 1}) ${item.densityName} | ${item.l}×${item.w}×${item.h} سم × ${item.q}`);
+        lines.push(`   الحجم: ${fmtVol(item.vol)} م³ — السعر: ${fmtEgp(item.price)} ج.م`);
+      });
+      lines.push("──────────────────");
+      lines.push(`*عدد البنود:* ${orderItems.length}`);
+      lines.push(`*الإجمالي الكلي:* ${fmtEgp(total)} ج.م`);
+      return lines.join("\n");
+    }
+
+    $("copyWhatsappBtn").addEventListener("click", async () => {
+      if (!orderItems.length) return;
+      await navigator.clipboard.writeText(buildWhatsAppText());
+      showToast("تم نسخ الفاتورة بنجاح، جاهزة للصق في واتساب");
+    });
+
+    $("shareWhatsappBtn").addEventListener("click", () => {
+      if (!orderItems.length) return;
+      const text = encodeURIComponent(buildWhatsAppText());
+      window.open(`https://wa.me/?text=${text}`, "_blank");
+    });
+
+    // Manager Mode
+    $("managerBtn").addEventListener("click", () => {
+      $("managerPassInput").value = "";
+      $("passwordError").classList.add("hidden");
+      $("passwordModal").classList.remove("hidden");
+    });
+    $("cancelPassBtn").addEventListener("click", () => $("passwordModal").classList.add("hidden"));
+
+    $("confirmPassBtn").addEventListener("click", () => {
+      if (!currentSettings) return;
+      if ($("managerPassInput").value.trim() !== currentSettings.managerPassword) {
+        $("passwordError").classList.remove("hidden");
+        return;
+      }
+      $("passwordModal").classList.add("hidden");
+      draftDensities = currentSettings.densities.map((d) => ({ ...d }));
+      $("newDensityName").value = "";
+      $("newDensityPrice").value = "";
+      $("newManagerPass").value = "";
+      $("managerError").classList.add("hidden");
+      renderManagerDensities();
+      $("managerModal").classList.remove("hidden");
+    });
+
+    $("closeManagerBtn").addEventListener("click", () => $("managerModal").classList.add("hidden"));
+
+    function renderManagerDensities() {
+      const list = $("managerDensitiesList");
+      list.innerHTML = "";
+      draftDensities.forEach((d) => {
+        const row = document.createElement("div");
+        row.className = "manager-row";
+        row.innerHTML = `
+          <span style="font-weight:700;">${d.name}</span>
+          <input type="number" inputmode="decimal" value="${d.pricePerCubicMeter}" style="padding:8px;border-radius:10px;border:1.5px solid var(--border);" />
+          <button class="btn-danger-text" type="button">حذف</button>
+        `;
+        row.querySelector("input").addEventListener("input", (e) => {
+          d.pricePerCubicMeter = parseFloat(e.target.value);
+        });
+        row.querySelector("button").addEventListener("click", () => {
+          if (draftDensities.length <= 1) {
+            $("managerError").textContent = "يجب الإبقاء على كثافة واحدة على الأقل";
+            $("managerError").classList.remove("hidden");
+            return;
+          }
+          draftDensities = draftDensities.filter((x) => x.id !== d.id);
+          renderManagerDensities();
+        });
+        list.appendChild(row);
+      });
+    }
+
+    $("addDensityBtn").addEventListener("click", () => {
+      const name = $("newDensityName").value.trim();
+      const price = parseFloat($("newDensityPrice").value);
+      if (!name || isNaN(price) || price < 0) {
+        $("managerError").textContent = "يرجى إدخال اسم الكثافة وسعر صحيح";
+        $("managerError").classList.remove("hidden");
+        return;
+      }
+      $("managerError").classList.add("hidden");
+      draftDensities.push({ id: `d_${Date.now().toString(36)}`, name, pricePerCubicMeter: price });
+      $("newDensityName").value = "";
+      $("newDensityPrice").value = "";
+      renderManagerDensities();
+    });
+
+    $("publishPricesBtn").addEventListener("click", async () => {
+      if (!auth.currentUser || !currentSettings) return;
+      if (draftDensities.some((d) => !d.name || isNaN(d.pricePerCubicMeter) || d.pricePerCubicMeter < 0)) {
+        $("managerError").textContent = "تأكد من أن جميع الأسعار أرقام صحيحة موجبة";
+        $("managerError").classList.remove("hidden");
+        return;
+      }
+      const nextPass = $("newManagerPass").value.trim() || currentSettings.managerPassword;
+      $("publishPricesBtn").disabled = true;
+      try {
+        await updateDoc(foamDocRef, {
+          densities: draftDensities.map((d) => ({
+            id: d.id,
+            name: d.name,
+            pricePerCubicMeter: Number(d.pricePerCubicMeter)
+          })),
+          managerPassword: nextPass,
+          updatedBy: auth.currentUser.uid,
+          updatedAt: serverTimestamp()
+        });
+        $("managerModal").classList.add("hidden");
+        showToast("تم نشر الأسعار الجديدة وتحديثها لدى الفريق بنجاح");
+      } catch (e) {
+        $("managerError").textContent = e.message || "تعذر حفظ الأسعار";
+        $("managerError").classList.remove("hidden");
+      } finally {
+        $("publishPricesBtn").disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
